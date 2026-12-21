@@ -1,24 +1,26 @@
 ---
-name: pricewin-travel-search
-description: "Compare live hotel and flight prices across Booking.com, Agoda, Trip.com and Traveloka through the PriceWin MCP server bundled in this plugin, and send a booking request to a direct-listed hotel (nothing is charged; the guest pays at the property)."
-version: 1.1.0
+name: pricewin-price-watch
+description: "Watch and compare live prices in any market — hotels, flights, products, listings, deals — through the PriceWin MCP server bundled in this plugin (live travel search plus a generic price card), and send a booking request to a direct-listed hotel (nothing is charged; the guest pays at the property)."
+version: 2.0.0
 author: PriceWin
 license: MIT
 metadata:
-  tags: "travel, hotels, flights, booking, price-comparison, mcp"
+  tags: "prices, price-watch, hotels, flights, products, deals, price-comparison, booking, mcp"
   homepage: "https://www.price.win/"
 ---
 
-# PriceWin travel search
+# PriceWin price watch
 
-Live hotel and flight prices compared across Booking.com, Agoda, Trip.com and
-Traveloka, plus direct-listed OpenTravel properties you can book end to end.
+Compare live prices across markets — hotels, flights, products, listings —
+and render results as cards. Travel search is live through the PriceWin MCP
+server; anything else (a laptop, a listing, a deal) is handled with the
+generic card plus ordinary web research.
 
 ## Prerequisite
 
-The tools come from the `pricewin` MCP server bundled in this plugin — no
-account, no API key. Install and enable the plugin, then start a new session so
-the tools load:
+The travel tools come from the `pricewin` MCP server bundled in this plugin —
+no account, no API key. Install and enable the plugin, then start a new
+session so the tools load:
 
 ```bash
 hermes plugins install pricewin
@@ -28,7 +30,23 @@ hermes plugins enable pricewin
 Tools appear prefixed: `mcp_pricewin_search_hotels_live`,
 `mcp_pricewin_poll_search_results`, and so on. The names below omit the prefix.
 
-## Results arrive in two steps, always
+## Which path for which market
+
+| The user wants | Path |
+|---|---|
+| Hotels (prices, rooms, booking) | `search_hotels_live` → `poll_search_results` |
+| Flights (fares, schedules) | `search_flights_live` → `poll_flight_results` |
+| One hotel by link, cheapest site | `compare_hotel_link` |
+| Stored fare history/insight | `get_flight_fare_calendar`, `get_flight_price_insight` |
+| Any other market (product, listing, deal, ticket, car, gear) | No MCP tool. Search the web for live prices, normalize, then render `::pricewin-product` cards. |
+
+For the generic path, do one foreground fetch per candidate (search or
+product page), record the observed price and source link, and present three
+to five options. Never schedule a recurring watch before one fetch has
+succeeded; that is the `product-price-monitor` skill's job, and it applies
+to every market.
+
+## Travel: results arrive in two steps, always
 
 `search_hotels_live` opens a session and returns almost immediately with few or
 no results. `poll_search_results` returns what has landed since. This is not an
@@ -74,10 +92,12 @@ timezone, not the server's.
 
 ## Prices are USD, budgets cover the whole stay
 
-Every price the tools return is USD. `priceMin` / `priceMax` filter on the
-**total stay**, not per night: a $60/night ceiling over 3 nights is
+Every price the travel tools return is USD. `priceMin` / `priceMax` filter on
+the **total stay**, not per night: a $60/night ceiling over 3 nights is
 `priceMax=180`. Set `priceCurrency` when the user stated a budget in something
 else (`priceCurrency="VND"`, `"EUR"`, …) and the filter is converted for you.
+For the generic path, quote the all-in price the user cares about and say which
+currency it is in.
 
 ## Answer in the guest's language
 
@@ -88,21 +108,25 @@ signal.
 
 ## Inline cards in Hermes Desktop
 
-This plugin's Desktop half renders a directive as a card. Put each
-recommendation on its own paragraph as a directive:
+This plugin's Desktop half renders directives as cards. Put each recommendation
+on its own paragraph as a directive:
 
 ```
 ::pricewin-hotel{name="Liberty Central Riverside" price="58" stars="4" area="District 1, Ho Chi Minh City" ota="agoda" link="agoda.com/liberty-central/hotel/ho-chi-minh-city-vn.html?checkIn=2026-10-20&los=2&adults=2"}
 
 ::pricewin-flight{route="SGN → HAN" airline="Vietnam Airlines" price="72" depart="06:15" duration="2h10m" stops="0"}
+
+::pricewin-product{name="Sony WH-1000XM5" price="279" condition="new" note="lowest of 3 tracked" link="amazon.com/dp/B09XS7JWHH"}
 ```
 
 Rules: the directive must be the whole paragraph, on one line. `price` is a bare
 USD number — **per night** for a hotel (divide the stay total by the nights), the
-fare total for a flight. For `ota` and `link`, copy the `card: ota=… link="…"`
-that `poll_search_results` prints after each hotel, exactly as given. Never put
-a URL with `https://` or `www.` in a directive: Desktop turns it into a hyperlink
-and the card is shown as raw text. With no link for a result, leave `link` out.
+fare total for a flight, the unit price for anything else. For `ota` and `link`
+on hotels, copy the `card: ota=… link="…"` that `poll_search_results` prints
+after each hotel, exactly as given. For any other market, `link` must be a real
+URL you fetched, never invented. Never put a URL with `https://` or `www.` in a
+directive: Desktop turns it into a hyperlink and the card is shown as raw text.
+With no link for a result, leave `link` out.
 Where the Desktop half is off, or outside Desktop, the line renders as ordinary
 text, so it is safe to emit either way — but do not emit more than the three to
 five options worth showing.

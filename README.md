@@ -1,14 +1,18 @@
 # PriceWin plugin for Hermes
 
-Live hotel and flight prices compared across Booking.com, Agoda, Trip.com and
-Traveloka, in one install. A portable Agent Plugins v1 package that bundles:
+Live price comparison for any market, in one install. Travel search (hotels
+and flights) is live through the bundled PriceWin MCP server across Booking.com,
+Agoda, Trip.com and Traveloka; any other market — products, listings, deals —
+gets the same card treatment on top of ordinary web research. A portable Agent
+Plugins v1 package that bundles:
 
 - **`mcp.json`** — the PriceWin MCP server, `https://mcp.price.win/mcp`
   (Streamable HTTP, no account, no API key);
-- **`skills/pricewin-travel-search`** — how to run a search (results arrive in
-  two steps), ask for what the guest has not said, and read prices in USD;
-- **`desktop/plugin.js`** — inline hotel and flight cards in the Hermes Desktop
-  transcript instead of raw text.
+- **`skills/pricewin-price-watch`** — how to search each market (travel results
+  arrive in two steps), ask for what the guest has not said, watch a price
+  over time, and read prices in USD;
+- **`desktop/plugin.js`** — inline hotel, flight and product cards in the
+  Hermes Desktop transcript instead of raw text.
 
 ## Install
 
@@ -20,7 +24,7 @@ hermes plugins enable pricewin
 Start a new session so the MCP tools load. The tools appear as
 `mcp_pricewin_<tool>`.
 
-The server exposes all twelve of its tools, including the four that act on a
+The server exposes all sixteen of its tools, including the four that act on a
 booking: `request_booking` sends a request the hotel confirms (nothing is
 charged, no room is held, the guest pays at the property), `check_booking_status`
 reads it back, and cancelling takes a single-use token emailed to the guest
@@ -40,7 +44,13 @@ with a card:
 ::pricewin-flight{route="SGN → HAN" airline="Vietnam Airlines" price="72"
                   depart="06:15" duration="2h10m" stops="0"
                   link="trip.com/flights/..."}
+
+::pricewin-product{name="Sony WH-1000XM5" price="279" condition="new"
+                   link="amazon.com/dp/B09XS7JWHH"}
 ```
+
+`pricewin-product` is the generic card for any market: title, price, optional
+seller/condition/note, and a link.
 
 **`link` has no `https://` and no `www.`.** Hermes Desktop turns any URL in a
 message into a hyperlink before it looks for directives, and a directive with a
@@ -56,21 +66,23 @@ Capabilities → Plugins → PriceWin → Desktop.
 |---|---|
 | `pricewin-hotel` | `name` (required), `price` (USD), `stars` (1–5), `area`, `ota`, `note`, `link` |
 | `pricewin-flight` | `route` (required), `price` (USD), `airline`, `depart`, `duration`, `stops`, `link` |
+| `pricewin-product` | `name` (required), `price` (USD), `seller`, `condition`, `note`, `link` |
 
-The `pricewin-travel-search` skill is what teaches the agent to emit these.
+The `pricewin-price-watch` skill is what teaches the agent to emit these.
 
 ## Safety
 
 Directive attributes are untrusted model output, so the plugin validates all of
 them and drops anything it cannot parse:
 
-- The link (`link`, or the older `url`) must resolve to `https:` **and** be on PriceWin or one of the OTAs the search
-  results link to (Agoda, Booking.com, Traveloka, Trip.com), subdomains
+- The link (`link`, or the older `url`) must resolve to `https:` **and** be on PriceWin or a known
+  marketplace/OTA the results link to (Agoda, Booking.com, Traveloka, Trip.com,
+  Hotels.com, Airbnb, Amazon, eBay, and a few others), subdomains
   included. Any other host renders no link at all, so a hallucinated URL never
   becomes a click target. The button label names the site from the URL itself,
   never from the model's text.
 - `price` must be a positive number; `stars` must be 1–5.
-- A card with no `name` (hotel) or `route` (flight) renders nothing.
+- A card with no `name` (hotel, product) or `route` (flight) renders nothing.
 
 The Desktop half makes no network requests, reads no files, and stores no
 state. Links open in the system browser through `ctx.os.openExternal`. A card

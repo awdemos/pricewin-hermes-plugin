@@ -1,9 +1,11 @@
 // PriceWin — inline result cards for the Hermes Desktop transcript.
 //
-// The agent gets hotel and flight data from the PriceWin MCP server this
-// package bundles (mcp.json); the bundled skill tells it to write directives.
-// This plugin only changes how one result LOOKS: instead of a wall of JSON the
+// The agent gets live market data from the PriceWin MCP server this package
+// bundles (mcp.json); the bundled skill tells it to write directives. This
+// plugin only changes how one result LOOKS: instead of a wall of JSON the
 // model writes a directive paragraph and the transcript renders a card.
+//
+// Three directives, two card types:
 //
 //   ::pricewin-hotel{name="Liberty Central Riverside" price="58" stars="4"
 //                    area="District 1, Ho Chi Minh City" ota="agoda"
@@ -11,6 +13,13 @@
 //   ::pricewin-flight{route="SGN → HAN" airline="Vietnam Airlines" price="72"
 //                     depart="06:15" duration="2h10m" stops="0"
 //                     link="trip.com/flights/..."}
+//   ::pricewin-product{name="Sony WH-1000XM5" price="279" seller="Amazon"
+//                      condition="new" link="amazon.com/dp/B09XS7JWHH"}
+//
+// `pricewin-product` is the generic card for any market — products, listings,
+// deals, anything with a title, a price and a link. Hotel and flight cards
+// stay because their fields (stars, stops, depart time) carry meaning the
+// generic card would flatten.
 //
 // Constraints this file lives under, both enforced by the host:
 //   - loaded uncompiled, so no JSX syntax — jsx()/jsxs() calls only;
@@ -30,9 +39,9 @@ import { host, TRANSCRIPT_DIRECTIVE_AREA } from '@hermes/plugin-sdk'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
 /**
- * Hosts a card may link to: PriceWin itself and the OTAs whose booking pages the
- * search results point at. Anything else — including a hallucinated host — gets
- * no link at all rather than a click target.
+ * Hosts a card may link to: PriceWin itself, the OTAs the travel search
+ * results point at, and common retail marketplaces. Anything else — including
+ * a hallucinated host — gets no link at all rather than a click target.
  */
 const ALLOWED_HOSTS = {
   'price.win': 'PriceWin',
@@ -40,6 +49,21 @@ const ALLOWED_HOSTS = {
   'booking.com': 'Booking.com',
   'traveloka.com': 'Traveloka',
   'trip.com': 'Trip.com',
+  'hotels.com': 'Hotels.com',
+  'airbnb.com': 'Airbnb',
+  'amazon.com': 'Amazon',
+  'ebay.com': 'eBay',
+  'walmart.com': 'Walmart',
+  'target.com': 'Target',
+  'bestbuy.com': 'Best Buy',
+  'homedepot.com': 'Home Depot',
+  'lowes.com': "Lowe's",
+  'costco.com': 'Costco',
+  'newegg.com': 'Newegg',
+  'allegro.pl': 'Allegro',
+  'mercadolibre.com': 'Mercado Libre',
+  'aliexpress.com': 'AliExpress',
+  'flipkart.com': 'Flipkart',
 }
 
 /** The site a validated link belongs to, for the button label — taken from the URL, never from the model's text. */
@@ -190,6 +214,20 @@ function FlightCard({ ctx, attrs }) {
   })
 }
 
+/** Generic card for any market: title, price, seller, optional condition/note, link. */
+function ProductCard({ ctx, attrs }) {
+  const name = text(attrs.name)
+  if (!name) return null
+  const url = cardUrl(attrs)
+  return resultCard(ctx, {
+    title: joinParts([name, text(attrs.seller) && !url ? text(attrs.seller) : '']),
+    meta: joinParts([text(attrs.condition), text(attrs.note), url ? siteOf(url) : '']),
+    amount: money(attrs.price),
+    unit: 'price',
+    url,
+  })
+}
+
 export default {
   id: 'pricewin',
   name: 'PriceWin',
@@ -208,6 +246,14 @@ export default {
       data: {
         name: 'pricewin-flight',
         render: ({ attrs }) => jsx(FlightCard, { ctx, attrs: attrs || {} }),
+      },
+    })
+    ctx.register({
+      id: 'product-card',
+      area: TRANSCRIPT_DIRECTIVE_AREA,
+      data: {
+        name: 'pricewin-product',
+        render: ({ attrs }) => jsx(ProductCard, { ctx, attrs: attrs || {} }),
       },
     })
   },
